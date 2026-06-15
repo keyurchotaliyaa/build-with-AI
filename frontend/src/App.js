@@ -1,14 +1,13 @@
-import React, { useState, useCallback, useMemo, useRef } from 'react';
-import { ReactFlow, addEdge, Background, Controls, useNodesState, useEdgesState } from '@xyflow/react';
+import { addEdge, Background, Controls, ReactFlow, useEdgesState, useNodesState } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import AiNode from './AiNode';
+import './App.css';
+import DataSourceNode from './DataSourceNode';
 import InputNode from './InputNode';
+import MemoryNode from './MemoryNode';
 import OutputNode from './OutputNode';
 import ToolNode from './ToolNode';
-import MemoryNode from './MemoryNode';
-import DataSourceNode from './DataSourceNode';
-
-
 
 const nodeTypes = {
   inputNode: InputNode,
@@ -29,6 +28,21 @@ const initialEdges = [
   { id: 'e1-2', source: '1', target: '2' },
   { id: 'e2-3', source: '2', target: '3' },
 ];
+
+const AppButton = ({ onClick, label, variant = 'primary', type = 'button' }) => (
+  <button 
+    className={`app-button app-button--${variant}`} 
+    onClick={(e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick();
+    }} 
+    type={type}
+  >
+    {label}
+  </button>
+);
+
 
 export default function App() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
@@ -172,12 +186,22 @@ export default function App() {
     }
   };
 
+  const getNextNodePosition = () => {
+    const column = nodes.length % 3;
+    const row = Math.floor(nodes.length / 3);
+
+    return {
+      x: 120 + column * 240,
+      y: 80 + row * 180,
+    };
+  };
+
   const addAIBlock = () => {
     const id = `ai-${Date.now()}`;
     const newNode = {
       id,
       type: 'aiNode',
-      position: { x: Math.random() * 400, y: 200 },
+      position: getNextNodePosition(),
       data: { prompt: '' },
     };
     setNodes((nds) => nds.concat(newNode));
@@ -188,7 +212,7 @@ export default function App() {
     const newNode = {
       id,
       type: 'toolNode',
-      position: { x: Math.random() * 400 + 200, y: 220 },
+      position: getNextNodePosition(),
       data: { operation: 'uppercase' },
     };
     setNodes((nds) => nds.concat(newNode));
@@ -199,7 +223,7 @@ export default function App() {
     const newNode = {
       id,
       type: 'memoryNode',
-      position: { x: Math.random() * 400 + 100, y: 260 },
+      position: getNextNodePosition(),
       data: { note: '' },
     };
     setNodes((nds) => nds.concat(newNode));
@@ -210,7 +234,7 @@ export default function App() {
     const newNode = {
       id,
       type: 'dataSourceNode',
-      position: { x: Math.random() * 400, y: 80 },
+      position: getNextNodePosition(),
       data: { sourceText: '' },
     };
     setNodes((nds) => nds.concat(newNode));
@@ -237,83 +261,109 @@ export default function App() {
     setOutput("Example loaded! Click 'Run Flow' to see it work.");
   };
 
+  const topBarActions = [
+    { label: '+ Add AI Block', action: addAIBlock, variant: 'primary' },
+    { label: '+ Add Tool', action: addToolBlock, variant: 'secondary' },
+    { label: '+ Add Memory', action: addMemoryBlock, variant: 'success' },
+    { label: '+ Data Source', action: addDataSourceBlock, variant: 'violet' },
+  ];
+
+  const mainActions = [
+    { label: '💾 Download', action: downloadFlow, variant: 'primary' },
+    { label: '⬆️ Upload', action: () => uploadRef.current && uploadRef.current.click(), variant: 'info' },
+    { label: 'Load Example', action: loadExample, variant: 'secondary' },
+    { label: 'Reset', action: resetFlow, variant: 'danger' },
+    { label: 'Run Flow', action: runWorkflow, variant: 'success' },
+  ];
+
   return (
-    <div style={{ width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <header style={{ padding: '1rem', background: '#1e293b', color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong>LegoAI Studio</strong>
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand-group">
+          <div className="brand-pill">LegoAI Studio</div>
+          <div className="brand-subtitle">Visual AI workflow builder</div>
+        </div>
 
-        {/* New Toolbar Group */}
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button onClick={addAIBlock} style={{ background: '#3b82f6', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '5px', cursor: 'pointer' }}>
-            + Add AI Block
-          </button>
-
-          <button onClick={addToolBlock} style={{ background: '#f59e0b', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '5px', cursor: 'pointer' }}>
-            + Add Tool
-          </button>
-
-          <button onClick={addMemoryBlock} style={{ background: '#22c55e', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '5px', cursor: 'pointer' }}>
-            + Add Memory
-          </button>
-
-          <button onClick={addDataSourceBlock} style={{ background: '#8b5cf6', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '5px', cursor: 'pointer' }}>
-            + Data Source
-          </button>
-
-          <button onClick={downloadFlow} style={{ background: '#3b82f6', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '5px', cursor: 'pointer' }}>
-            💾 Download
-          </button>
-
-          <input
-            type="file"
-            ref={uploadRef}
-            accept="application/json"
-            style={{ display: 'none' }}
-            onChange={(e) => importFlow(e.target.files?.[0])}
-          />
-          <button onClick={() => uploadRef.current && uploadRef.current.click()} style={{ background: '#0ea5e9', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '5px', cursor: 'pointer' }}>
-            ⬆️ Upload
-          </button>
-
-          <button onClick={loadExample} style={{ background: '#6366f1', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '5px', cursor: 'pointer' }}>
-            Load Example
-          </button>
-
-          <button onClick={resetFlow} style={{ background: '#ef4444', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '5px', cursor: 'pointer' }}>
-            Reset
-          </button>
-
-          <button onClick={runWorkflow} style={{ background: '#10b981', color: 'white', border: 'none', padding: '8px 20px', borderRadius: '5px', cursor: 'pointer' }}>
-            Run Flow
-          </button>
+        <div className="topbar-actions">
+          {topBarActions.map(({ label, action, variant }) => (
+            <AppButton key={label} onClick={action} label={label} variant={variant} />
+          ))}
         </div>
       </header>
 
-      <div style={{ flexGrow: 1 }}>
-        <ReactFlow
-          nodes={nodesWithHandlers}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          nodeTypes={nodeTypes}
-          fitView
-        >
-          <Background color="#aaa" gap={16} />
-          <Controls />
-        </ReactFlow>
-      </div>
+      <main className="page-main">
+        <section className="hero-panel" aria-labelledby="hero-title">
+          <div className="hero-copy">
+            <p className="eyebrow">Build with AI, visually</p>
+            <h1 id="hero-title">Design, connect, and run AI workflows with LegoAI Studio.</h1>
+            <p className="hero-text">
+              Drag and drop AI blocks, memory modules, tools, and data sources to compose reusable workflows. Everything stays interactive and responsive across desktop, tablet, and mobile.
+            </p>
+          </div>
+          <div className="hero-highlights">
+            <div className="highlight-card">
+              <strong>Instant feedback</strong>
+              <span>Run workflows and inspect console output in real time.</span>
+            </div>
+            <div className="highlight-card">
+              <strong>No-code control</strong>
+              <span>Create AI pipelines without writing boilerplate.</span>
+            </div>
+            <div className="highlight-card">
+              <strong>Responsive layout</strong>
+              <span>Canvas and dashboard adapt cleanly to all screen sizes.</span>
+            </div>
+          </div>
+        </section>
 
-      <div style={{ height: '120px', background: '#f8fafc', padding: '15px', borderTop: '2px solid #e2e8f0', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <strong>Console Output:</strong>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>
-            Blocks: {nodes.length} | Connections: {edges.length}
-            {edges.length === 0 && <span style={{ color: '#ef4444', fontWeight: 'bold' }}> - No connections!</span>}
-          </span>
-        </div>
-        <p style={{ marginTop: '5px', whiteSpace: 'pre-wrap' }}>{output || "Ready to run. Type in the User Input box, add a prompt to the AI block, then click Run Flow."}</p>
-      </div>
+        <section className="flow-panel">
+          <div className="flow-toolbar">
+            <div>
+              <p className="toolbar-title">Workspace</p>
+              <p className="toolbar-description">Connect inputs, AI nodes, tools, memory, and outputs to shape your workflow.</p>
+            </div>
+            <div className="toolbar-actions">
+              {mainActions.map(({ label, action, variant }) => (
+                <AppButton key={label} onClick={action} label={label} variant={variant} />
+              ))}
+            </div>
+          </div>
+
+          <div className="flow-wrapper">
+            <ReactFlow
+              nodes={nodesWithHandlers}
+              edges={edges}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              nodeTypes={nodeTypes}
+              fitView
+            >
+              <Background color="#cbd5e1" gap={16} />
+              <Controls />
+            </ReactFlow>
+          </div>
+
+          <div className="console-panel">
+            <div className="console-header">
+              <span>Console Output</span>
+              <span className="console-meta">
+                Blocks: {nodes.length} • Connections: {edges.length}
+                {edges.length === 0 && <span className="console-warning"> • No connections yet</span>}
+              </span>
+            </div>
+            <pre className="console-body">{output || 'Ready to run. Type an input, add a prompt, then click Run Flow to see AI output.'}</pre>
+          </div>
+        </section>
+      </main>
+
+      <input
+        type="file"
+        ref={uploadRef}
+        accept="application/json"
+        style={{ display: 'none' }}
+        onChange={(e) => importFlow(e.target.files?.[0])}
+      />
     </div>
   );
 }
